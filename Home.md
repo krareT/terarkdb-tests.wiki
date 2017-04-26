@@ -2,36 +2,40 @@
 
 # Terark DB BenchmarkTest
 
-本程序执行各种 DB 的 Benchmark，支持的 DB 包括：
+This program can benchmark on different kinds of DB:
 
 * RocksDB  (RocksDB official version)
 * TerarkDB (RocksDB on Terark searchable compression algorithms)
 * TerichDB
-* Wiredtiger
+* WiredTiger
 
 
-## 目录结构
+## Directory
+
 ```bash
-build/Terark_Engine_Test # 编译出来的可执行文件
-shell # shell 脚本
+build/Terark_Engine_Test # Executable binary
+shell # shell scripts
 src
 Schema
 ```
 
-## 输入文件
+## Input
 
-- **数据源**: 必须是文本文件，每行一条记录，每条记录有多个字段，字段之间用分隔符分隔，分隔符默认是 '\t' ，分隔符可以在命令行指定
-- **Key**: 也是文本文件，每行一个 key，该文件中的内容被放入一个数组，以便随机选取一个 key，来进行随机读相应的 value
+- **Data Source**: Must be raw text, one record per line. Each of the line has multiple fields that splited by `\t`(The field spliter cold be specified by command line option).
+- **Key**: Should also be raw text, each line is a key. These keys will be placed into an array that are used for pick up random keys during the reading.
 
-测试程序对**数据源**的访问是顺序读，所以，当数据源比较大时，数据源可以是 gzip （或其他压缩形式），通过 shell 替换，可以在命令行将数据实时解压，传送给执行程序，例如:<br/>
+This program read **Data Source** sequentially, so when you have a huge dataset you can pack the dataset by gzip(or other compressed formats) and then use shell commands to de-compress it (real-time de-compressing) and feed it into the program. For example :
+
 
 ```bash
 diff <(zcat file1.gz) <(zcat file2.gz>
 ```
-直接 diff file1.gz 和 file2.gz 解压后的内容，不需要先解压到中间文件。<br/>
-当使用这个技巧时，zcat 可能会成为瓶颈，因为 gzip 的解压速度可能低于 测试程序 读取输入并插入 DB 的速度；并且，这种实时解压会占用一个 CPU，所以，只有在磁盘空间不足时，再使用这种方法。
 
-## RocksDB 存储格式
+This will diff directly the content of `file1.gz` and `file2.gz` without de-compressed tmp files.
+
+When using this trick, `zcat` may be a bottomneck since `gzip` may have a lower de-compress speed than the DB insert speed, and it will also uses a CPU during de-compressing. So please use this trick only when you have a limited disk resource.
+
+## RocksDB Storage Format
 
 * Key: 单个 Key 可以是包含多个字段的组合 Key ，组合 Key 的多个字段之间用记录分隔符分隔。
 * Value: 输入数据中，去除掉 Key 以外的所有其它字段，按顺序拼接，并使用记录分隔符分隔。
