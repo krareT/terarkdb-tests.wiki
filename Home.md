@@ -35,42 +35,44 @@ This will diff directly the content of `file1.gz` and `file2.gz` without de-comp
 
 When using this trick, `zcat` may be a bottomneck since `gzip` may have a lower de-compress speed than the DB insert speed, and it will also uses a CPU during de-compressing. So please use this trick only when you have a limited disk resource.
 
-## RocksDB Storage Format
+## RocksDB Input Data Format
 
-* Key: 单个 Key 可以是包含多个字段的组合 Key ，组合 Key 的多个字段之间用记录分隔符分隔。
-* Value: 输入数据中，去除掉 Key 以外的所有其它字段，按顺序拼接，并使用记录分隔符分隔。
+* Key: Each of the KEY could be a combination of multiple fields that separated with separators.
+* Value: The rest of the fields combined with separators are used as Value.
 
-### 分离 Key Value
-我们提供了一个程序([splitkv for linux](http://nark.cc/download/splitkv.exe))来将文本数据库（每行由分隔符分隔成字段）中的 key value 拆分成分别的 key文件 和 value文件（用 cut 或 awk 也可以，但速度太慢）。
+### Split Key and Value
+We provide a tool([splitkv for linux](http://nark.cc/download/splitkv.exe)) to help you split your data source (each line is a combination of multiple fields) into separated key file and value file.(`cut` or `awk` will also works, but too slow)
 
-分离的 Key 与 Value 在文本文件中的格式与在 RocksDB 中存储的格式完全相同。
+The separated Key file and Value file have the same format with the format of storage in RocksDB.
 
 ```bash
 cat  lineitem.tbl    | splitkv.exe -k 0,1,2 -d'|' lineitem.key lineitem.value
-# 或者，如果使用了 dbgen.sh 进行了压缩：
+
+# If you used `dbgen.sh` for compression
 zcat lineitem.tbl.gz | splitkv.exe -k 0,1,2 -d'|' lineitem.key lineitem.value
 ```
 
-分离的 key 可以使用 [nlt\_build](https://github.com/Terark/terark-wiki-zh_cn/blob/master/tools/bin/nlt_build.exe.md) 进行压缩并测试<br/>
-分离的 value 可以使用 [zbs\_build](https://github.com/Terark/terark-wiki-zh_cn/blob/master/tools/bin/zbs_build.exe.md) 进行压缩并测试
+The separated key file can be compressed and tested by [nlt\_build](https://github.com/Terark/terark-wiki-zh_cn/blob/master/tools/bin/nlt_build.exe.md)
 
-## 命令行参数
+The separated value file can be compressed and tested by [zbs\_build](https://github.com/Terark/terark-wiki-zh_cn/blob/master/tools/bin/zbs_build.exe.md)
 
-命令行格式： `build/Terark_Engine_Test WhichDB Options`
+## Command Line Options
 
-WhichDB 可以是:
+Command Example： `build/Terark_Engine_Test WhichDB Options`
+
+`WhichDB` could be one of these :
 * rocksdb
 * terarkdb
 * terichdb
 * wiredtiger
 
-目前经过充分测试的包括： rocksdb, wiredtiger, terarkdb 。
+The fully tested engine includes : rocksdb, wiredtiger, terarkdb 。
 
-### 选项参数(Options)
+### Options
 
-必需有参数的选项名均以 '=' 结尾，例如 `--keyfields='|'`
+The required options are followed by a `=`, e.g. `--keyfields='|'`
 
-|选项(Option)|说明|
+|Option|Description|
 |------------|---------------|
 |--action=|load 或者 run<br/>load 是只写，以最快的速度把数据写入 DB，并执行 compact, compact 结束程序就退出<br/>run 可以执行读写混合测试，程序会一直运行，直到用户按下 `Ctrl + C`|
 |--key\_fields=   |逗号(,)分隔的数字列表，<br/>每个数字表示一个字段序号(字段序号从0开始)|
@@ -110,16 +112,16 @@ WhichDB 可以是:
 |--mysql\_passwd=|指定监控数据库(MySQL)的密码|
 
 
-### 命令行样例
+### Command Examples
 
-`shell` 目录中有一些脚本，是命令行使用的标准样例，例如 [Terarkdb\_Tpch\_Run.sh](shell/Terarkdb\_Tpch\_Run.sh)
+The `shell` directory has some scripts that use standard commands, e.g. [Terarkdb\_Tpch\_Run.sh](shell/Terarkdb\_Tpch\_Run.sh)
 
 
-### 环境变量
-有一些全局参数是通过环境变量控制的：
+### Environment Variables
+Some global parameters are set by environment variables:
 
 <table><tbody>
-<tr><th>环境变量名</th><th>说明</th></tr>
+<tr><th>Variable</th><th>Description</th></tr>
 <tr>
  <td>DictZipBlobStore_zipThreads</td>
  <td>该变量未设置时(默认)，相当于 8<br/>
@@ -179,14 +181,14 @@ WhichDB 可以是:
 </tbody></table>
 
 
-## TPC-H 测试数据
-我们对 TPC-H 的 dbgen 做了一些修改，改变文本字段的长度，用来生成我们需要的数据。
+## TPC-H Dataset
+We've changed `TPC-H`'s `dbgen` a little to generate the data we need, mostly changed its field length.
 
-TPC-H 的多个表中， lineitem 表尺寸最大，所以我们使用 lineitem 表的数据进行测试。**注意**: TPC-H dbgen 生成的数据库文本文件，记录的分隔符是 '|' 。
+In the tables of `TPC-H`, `lineitem` has the largest table size, so we use `lineitem` for testing. **Notice**: TPC-H dbgen uses `|` as record separator.
 
-TPC-H lineitem 表有个字段 comment，是文本类型，该字段贡献了大部分压缩率，dbgen 中该字段的尺寸是硬编码为 27 个字节。为了符合测试要求，我们允许通过环境变量修改该字段的长度；另外增加了一个新的脚本 dbgen.sh 用于直接压缩生成的数据库表，请参考: [github链接](https://github.com/rockeet/tpch-dbgen)
+TPC-H lineitem has a `comment` field, which is raw text format. This field conttribute the most to the compression. dbgen 中该字段的尺寸是硬编码为 27 个字节。为了符合测试要求，我们允许通过环境变量修改该字段的长度；另外增加了一个新的脚本 dbgen.sh 用于直接压缩生成的数据库表，请参考: [github链接](https://github.com/rockeet/tpch-dbgen)
 
-## 预先生成随机采样的 Query Key
+## Preloaded Key for Random Read
 通过分离 key value，我们可以得到所有的 key，为了测试随机读性能，我们需要把所有的 Key 都放入内存，并且支持在常数时间内随机取一个 Key，要实现这个需求，最简单的做法是使用 std::vector&lt;std::string&gt;，但这样消耗的内存太多，我们使用了一种简单的优化存储 [fstrvec](https://github.com/Terark/terichdb/tree/master/terark-base/src/terark/util/fstrvec.hpp)，然而，但即使这样，把全部的 Key 保存在内存中，在很多情况下也不太现实(TPC-H 短数据lineitem.comment=512字节时，550GB 数据中 Key 占 22GB)。
 
 所以，我们只在内存中存储一部分 Key，为了达到“随机”读的效果，这些 Key 必须是随机选取的，可以使用 `awk` 脚本，来完成这个随机选取的功能：
