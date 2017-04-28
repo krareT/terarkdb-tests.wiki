@@ -74,8 +74,8 @@ The required options are followed by a `=`, e.g. `--keyfields='|'`
 
 |Option|Description|
 |------------|---------------|
-|--action=|load 或者 run<br/>load 是只写，以最快的速度把数据写入 DB，并执行 compact, compact 结束程序就退出<br/>run 可以执行读写混合测试，程序会一直运行，直到用户按下 `Ctrl + C`|
-|--key\_fields=   |逗号(,)分隔的数字列表，<br/>每个数字表示一个字段序号(字段序号从0开始)|
+|--action=|`load` or `run`<br/>`load` is for write only, write all data into DB ASAP and compact, the program will exit after the compaction.<br/>`run` will excute the read & write test, keeps running until user press `Ctrl + C`|
+|--key\_fields=   |Numbers that are separated by a comma (,)<br/> Each number represent a field (start from 0)|
 |--fields\_num=   |每条记录有多少个字段，仅用于数据合法性检查|
 |--fields\_delim= |字段分隔符，不指定该参数时，默认'\t'，TPC-H数据的分隔符是'&#124;'，<br/>shell脚本中需要将'&#124;'放入引号中，否则'&#124;' 会被解释为管道|
 |--insert\_data\_path=|**数据源**的文件名，可以是 shell 替换，例如 `<(zcat data.gz)`|
