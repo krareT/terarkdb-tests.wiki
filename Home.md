@@ -186,14 +186,17 @@ We've changed `TPC-H`'s `dbgen` a little to generate the data we need, mostly ch
 
 In the tables of `TPC-H`, `lineitem` has the largest table size, so we use `lineitem` for testing. **Notice**: TPC-H dbgen uses `|` as record separator.
 
-TPC-H lineitem has a `comment` field, which is raw text format. This field conttribute the most to the compression. dbgen 中该字段的尺寸是硬编码为 27 个字节。为了符合测试要求，我们允许通过环境变量修改该字段的长度；另外增加了一个新的脚本 dbgen.sh 用于直接压缩生成的数据库表，请参考: [github链接](https://github.com/rockeet/tpch-dbgen)
+TPC-H lineitem has a `comment` field, which is raw text format. This field conttribute the most to the compression. The field in `dbgen` is hard coded as 27 bytes. To make it flexiable and fit our needs, we added a feature that let us change the field length via environemnt variable. And besides that we added a new `dbgen.sh` to generate compressed db tables directly. [dbgen.sh intro](https://github.com/rockeet/tpch-dbgen)
 
 ## Preloaded Key for Random Read
-通过分离 key value，我们可以得到所有的 key，为了测试随机读性能，我们需要把所有的 Key 都放入内存，并且支持在常数时间内随机取一个 Key，要实现这个需求，最简单的做法是使用 std::vector&lt;std::string&gt;，但这样消耗的内存太多，我们使用了一种简单的优化存储 [fstrvec](https://github.com/Terark/terichdb/tree/master/terark-base/src/terark/util/fstrvec.hpp)，然而，但即使这样，把全部的 Key 保存在内存中，在很多情况下也不太现实(TPC-H 短数据lineitem.comment=512字节时，550GB 数据中 Key 占 22GB)。
+By separating Keys and Values, we now have all Keys. For the convinient of random reading test, we need to load all Keys into memory and make it possible to pick a random Key in constant time. The easiest way to make it is using `std::vector<std::string>`, but it costs too much memory, so we use an optimized way : [fstrvec](https://github.com/Terark/terichdb/tree/master/terark-base/src/terark/util/fstrvec.hpp).
 
-所以，我们只在内存中存储一部分 Key，为了达到“随机”读的效果，这些 Key 必须是随机选取的，可以使用 `awk` 脚本，来完成这个随机选取的功能：
+Even so, it is not a good practice to load all Keys into memory(e.g. For `TPC-H lineitem.comment=512 bytes`，in a 550GB dataset, Keys will cost 22GB)。
+
+So, we only pick part of the Keys for random reading, these Keys must be randomly picked. e.g. by `awk` :
+
 ```awk
-awk '{if(rand()<0.07)print($0)}' # 随机选取 7% 的 key
+awk '{if(rand()<0.07)print($0)}' # randomly pick 7% of all keys
 ```
 
-得到的这个采样 key 文件(sampled.keys.txt)之后，将参数 `--keys_data=sampled.keys.txt` 传给测试程序
+You can use the option `--keys_data=sampled.keys.txt` to pass the Key file (sampled.keys.txt) to the test program.
